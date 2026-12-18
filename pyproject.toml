@@ -1,0 +1,9 @@
+[project]
+name = "scamshield-voice-guardian"
+version = "0.1.0"
+description = "Twilio Voice AI agent that helps US and India callers detect banking, UPI, OTP and impersonation scams in English and Hindi."
+requires-python = ">=3.11"
+license = { text = "MIT" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
