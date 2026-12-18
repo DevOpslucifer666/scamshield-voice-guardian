@@ -35,12 +35,21 @@ _HINGLISH_MARKERS = {
 }
 
 
+_HINGLISH_STRONG = {
+    "batao", "bataiye", "turant", "khata", "khate", "paisa", "paise",
+    "kripya", "kijiye", "jayega", "chahiye", "inaam", "sarkari",
+    "giraftar", "bhejo", "kaato",
+}
+
+
 def detect_language(text: str) -> str:
     """Return 'hi' (Devanagari), 'hinglish' (roman Hindi) or 'en'."""
     if _DEVANAGARI.search(text):
         return "hi"
     tokens = set(re.findall(r"[a-z]+", text.lower()))
-    if len(tokens & _HINGLISH_MARKERS) >= 2:
+    # One unmistakable Hindi word (batao, turant, khata...) is enough;
+    # weaker/shared words need two, so plain English stays English.
+    if tokens & _HINGLISH_STRONG or len(tokens & _HINGLISH_MARKERS) >= 2:
         return "hinglish"
     return "en"
 

@@ -34,7 +34,9 @@ def _call_llm(prompt: str, env: dict, timeout: float = 5.0) -> str:
             {"role": "system", "content":
              "You rephrase scam-safety advice in plain, calm words for a "
              "phone caller. Never ask for an OTP, PIN, password or "
-             "account number. Never soften a warning. Two sentences max."},
+             "account number. Never soften a warning. Keep every phone "
+             "number exactly as given, repeated slowly. Never mention "
+             "a website. Three sentences max."},
             {"role": "user", "content": prompt},
         ],
         "temperature": 0.2,
@@ -64,6 +66,11 @@ def spoken_response(assessment: Assessment,
             f"in the caller's language: {base}", env)
     except Exception:
         return base, "deterministic"
-    if not candidate or len(candidate) > 600 or _UNSAFE.search(candidate):
+    # Akram's rule: always a spoken phone number, never a website.
+    if (not candidate or len(candidate) > 600 or _UNSAFE.search(candidate)
+            or re.search(r"https?://|www\.|\.gov|\.com|website",
+                         candidate, re.I)
+            or not re.search(r"1930|1-877-382-4357|800-829-1040",
+                             candidate)):
         return base, "deterministic"
     return candidate, "llm"

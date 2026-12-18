@@ -2,15 +2,17 @@
 
 Hard rule: ScamShield NEVER asks the caller for an OTP, PIN, password,
 CVV or account number, in any language, at any risk level. Responses only
-warn, explain, and point to official channels the caller reaches on their
-own (number on the back of the card, official app/website, helplines).
+warn, explain, and always speak a phone number the caller can dial
+(Akram's rule, 18 Dec 2026): India 1930; USA FTC 1-877-382-4357 and,
+for tax/IRS scams, IRS 800-829-1040. Never tell a caller to visit a
+website — an elder in panic needs a number, spoken slowly and repeated.
 """
 from __future__ import annotations
 
 from .risk import Assessment, RiskLevel
 
-# India: National Cyber Crime helpline 1930 / cybercrime.gov.in
-# US: reportfraud.ftc.gov; always the number on the back of the card.
+# India: National Cyber Crime helpline 1930.
+# US: FTC 1-877-382-4357; IRS 800-829-1040 for tax impersonation.
 _EN = {
     RiskLevel.LOW: (
         "That sounds low risk, but stay careful. A real bank will never "
@@ -21,7 +23,7 @@ _EN = {
         "Be careful — that has some warning signs of a scam. Do not share "
         "any code, PIN or password, and do not click links or install "
         "apps the caller suggests. Verify independently using the number "
-        "on the back of your card or the official app."
+        "on the back of your card."
     ),
     RiskLevel.HIGH: (
         "Warning: this is very likely a scam. Hang up now. Do not share "
@@ -55,8 +57,7 @@ _HI = {  # Devanagari Hindi
     RiskLevel.CRITICAL: (
         "रुकिए। यह लगभग निश्चित रूप से चलती हुई धोखाधड़ी है। तुरंत कॉल "
         "काट दें, कोई कोड या पिन साझा न करें और पैसे ट्रांसफर न करें। "
-        "फिर बैंक को कार्ड पर छपे नंबर से कॉल करें और साइबर अपराध "
-        "हेल्पलाइन 1930 पर रिपोर्ट करें।"
+        "फिर बैंक को कार्ड पर छपे नंबर से कॉल करें।"
     ),
 }
 
@@ -80,8 +81,7 @@ _HINGLISH = {  # Roman Hindi, matches how many callers actually speak
     RiskLevel.CRITICAL: (
         "Rukiye. Ye lagbhag pakka fraud chal raha hai. Turant call kaat "
         "dein, koi code ya PIN share na karein, paise transfer na karein. "
-        "Phir bank ko card par chhape number se call karein aur cyber "
-        "crime helpline 1930 par report karein."
+        "Phir bank ko card par chhape number se call karein."
     ),
 }
 
@@ -106,18 +106,37 @@ GREETINGS = {
 }
 
 
+def _phone_guidance(assessment: Assessment) -> str:
+    """A dialable number, spoken slowly and repeated. Never a website."""
+    lang = assessment.language
+    market = assessment.market
+    if market == "india" or lang in ("hi", "hinglish"):
+        if lang == "hi":
+            return (" मदद के लिए साइबर अपराध हेल्पलाइन 1930 पर कॉल करें। "
+                    "मैं धीरे-धीरे फिर से बोलता हूँ: एक, नौ, तीन, शून्य।")
+        if lang == "hinglish":
+            return (" Madad ke liye cyber crime helpline 1930 par call "
+                    "karein. Main dheere-dheere phir se bolta hu: "
+                    "ek, nau, teen, shunya.")
+        return (" For help, call the cyber crime helpline 1930. "
+                "I will repeat slowly: 1, 9, 3, 0.")
+    if market == "us":
+        text = (" To report this scam, call the FTC at 1-877-382-4357. "
+                "I will repeat slowly: 1, 8, 7, 7, 3, 8, 2, 4, 3, 5, 7.")
+        low = assessment.text.lower()
+        if any(k in low for k in ("irs", "internal revenue", "tax")):
+            text += (" To check with the real IRS, call 800-829-1040. "
+                     "I will repeat slowly: 8, 0, 0, 8, 2, 9, 1, 0, 4, 0.")
+        return text
+    # Market unknown: give both numbers, labelled, rather than a website.
+    return (" For help in India, call 1930: 1, 9, 3, 0. "
+            "In the USA, call the FTC at 1-877-382-4357: "
+            "1, 8, 7, 7, 3, 8, 2, 4, 3, 5, 7.")
+
+
 def respond(assessment: Assessment) -> str:
     table = _TABLES.get(assessment.language, _EN)
-    text = table[assessment.level]
-    if assessment.market == "india" and assessment.level in (
-            RiskLevel.HIGH, RiskLevel.CRITICAL) \
-            and assessment.language == "en":
-        text += " In India you can also report it on the cyber crime " \
-                "helpline 1930."
-    if assessment.market == "us" and assessment.level in (
-            RiskLevel.HIGH, RiskLevel.CRITICAL):
-        text += " You can also report it at reportfraud.ftc.gov."
-    return text
+    return table[assessment.level] + _phone_guidance(assessment)
 
 
 def greeting(language: str = "en") -> str:
