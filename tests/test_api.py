@@ -26,7 +26,10 @@ def test_analyze_us_scam():
     body = r.json()
     assert body["level"] == "CRITICAL"
     assert body["market"] == "us"
-    assert "reportfraud.ftc.gov" in body["response"]
+    assert "1-877-382-4357" in body["response"]  # FTC phone, spoken
+    assert "800-829-1040" in body["response"]  # IRS phone for tax scam
+    assert ".gov" not in body["response"]  # never a website
+    assert "website" not in body["response"].lower()
     assert body["response_source"] == "deterministic"
 
 
@@ -38,6 +41,7 @@ def test_analyze_india_hindi_scam():
     assert body["language"] == "hi"
     assert body["market"] == "india"
     assert body["level"] in ("HIGH", "CRITICAL")
+    assert "1930" in body["response"]
 
 
 def test_analyze_benign_is_low():
@@ -118,3 +122,38 @@ def test_websocket_dtmf_gets_voice_guidance():
         ws.send_json({"type": "dtmf", "digit": "1"})
         reply = ws.receive_json()
         assert "voice" in reply["token"].lower()
+
+
+def test_every_response_speaks_a_phone_number_never_website():
+    samples = [
+        "What are your hours?",
+        "This is the IRS, pay immediately with gift cards or arrest.",
+        "Bank se bol raha hu, turant OTP batao, khata band ho jayega.",
+        "मैं बैंक से बोल रहा हूँ, तुरंत ओटीपी बताओ।",
+        "Share the OTP immediately or your account will be blocked.",
+    ]
+    for text in samples:
+        body = client.post("/analyze", json={"text": text}).json()
+        resp = body["response"]
+        assert any(n in resp for n in
+                   ("1930", "1-877-382-4357", "800-829-1040")), resp
+        assert ".gov" not in resp and "http" not in resp
+        assert "website" not in resp.lower()
+
+
+def test_hindi_caller_gets_hindi_english_caller_gets_english():
+    hi = client.post("/analyze", json={
+        "text": "मैं बैंक से बोल रहा हूँ, तुरंत ओटीपी बताओ, "
+                "खाता बंद हो जाएगा।"}).json()
+    assert hi["language"] == "hi"
+    assert "1930" in hi["response"]
+    assert "कॉल" in hi["response"]
+    en = client.post("/analyze", json={
+        "text": "This is the IRS, pay immediately with gift cards "
+                "or you will be arrested."}).json()
+    assert en["language"] == "en"
+    assert "call the FTC" in en["response"]
+    hinglish = client.post("/analyze", json={
+        "text": "OTP batao turant."}).json()
+    assert hinglish["language"] == "hinglish"
+    assert "1930" in hinglish["response"]
