@@ -1,0 +1,124 @@
+"""Safety-first spoken responses.
+
+Hard rule: ScamShield NEVER asks the caller for an OTP, PIN, password,
+CVV or account number, in any language, at any risk level. Responses only
+warn, explain, and point to official channels the caller reaches on their
+own (number on the back of the card, official app/website, helplines).
+"""
+from __future__ import annotations
+
+from .risk import Assessment, RiskLevel
+
+# India: National Cyber Crime helpline 1930 / cybercrime.gov.in
+# US: reportfraud.ftc.gov; always the number on the back of the card.
+_EN = {
+    RiskLevel.LOW: (
+        "That sounds low risk, but stay careful. A real bank will never "
+        "ask for your one-time code, PIN or password. If anything feels "
+        "off, hang up and call the number on the back of your card."
+    ),
+    RiskLevel.MEDIUM: (
+        "Be careful — that has some warning signs of a scam. Do not share "
+        "any code, PIN or password, and do not click links or install "
+        "apps the caller suggests. Verify independently using the number "
+        "on the back of your card or the official app."
+    ),
+    RiskLevel.HIGH: (
+        "Warning: this is very likely a scam. Hang up now. Do not share "
+        "any one-time code, PIN or password, and do not send money. "
+        "Call your bank yourself using the number on the back of your card."
+    ),
+    RiskLevel.CRITICAL: (
+        "Stop. This is almost certainly a scam in progress. Hang up "
+        "immediately, do not share any code or PIN, and do not transfer "
+        "money. Then call your bank on the number printed on your card "
+        "and report the number that called you."
+    ),
+}
+
+_HI = {  # Devanagari Hindi
+    RiskLevel.LOW: (
+        "यह कम जोखिम वाला लगता है, फिर भी सावधान रहें। असली बैंक कभी "
+        "आपका ओटीपी, पिन या पासवर्ड नहीं मांगता। शक हो तो कॉल काटकर "
+        "अपने कार्ड के पीछे लिखे नंबर पर खुद कॉल करें।"
+    ),
+    RiskLevel.MEDIUM: (
+        "सावधान रहें — इसमें धोखाधड़ी के कुछ संकेत हैं। कोई कोड, पिन या "
+        "पासवर्ड साझा न करें, लिंक पर क्लिक न करें और कॉलर के कहने पर "
+        "कोई ऐप इंस्टॉल न करें। बैंक के आधिकारिक नंबर से खुद जांच करें।"
+    ),
+    RiskLevel.HIGH: (
+        "चेतावनी: यह बहुत संभवतः धोखाधड़ी है। अभी कॉल काट दें। कोई "
+        "ओटीपी, पिन या पासवर्ड साझा न करें और पैसे न भेजें। अपने कार्ड "
+        "के पीछे लिखे नंबर पर बैंक को खुद कॉल करें।"
+    ),
+    RiskLevel.CRITICAL: (
+        "रुकिए। यह लगभग निश्चित रूप से चलती हुई धोखाधड़ी है। तुरंत कॉल "
+        "काट दें, कोई कोड या पिन साझा न करें और पैसे ट्रांसफर न करें। "
+        "फिर बैंक को कार्ड पर छपे नंबर से कॉल करें और साइबर अपराध "
+        "हेल्पलाइन 1930 पर रिपोर्ट करें।"
+    ),
+}
+
+_HINGLISH = {  # Roman Hindi, matches how many callers actually speak
+    RiskLevel.LOW: (
+        "Ye kam risk wala lagta hai, phir bhi savdhaan rahein. Asli bank "
+        "kabhi aapka OTP, PIN ya password nahi mangta. Shak ho to call "
+        "kaat kar card ke peeche wale number par khud call karein."
+    ),
+    RiskLevel.MEDIUM: (
+        "Savdhaan rahein — isme fraud ke kuch sanket hain. Koi code, PIN "
+        "ya password share na karein, link par click na karein, aur caller "
+        "ke kehne par app install na karein. Bank ke official number se "
+        "khud check karein."
+    ),
+    RiskLevel.HIGH: (
+        "Warning: ye bahut zyada chance hai ki fraud hai. Abhi call kaat "
+        "dein. Koi OTP, PIN ya password share na karein aur paise na "
+        "bhejein. Card ke peeche likhe number par bank ko khud call karein."
+    ),
+    RiskLevel.CRITICAL: (
+        "Rukiye. Ye lagbhag pakka fraud chal raha hai. Turant call kaat "
+        "dein, koi code ya PIN share na karein, paise transfer na karein. "
+        "Phir bank ko card par chhape number se call karein aur cyber "
+        "crime helpline 1930 par report karein."
+    ),
+}
+
+_TABLES = {"en": _EN, "hi": _HI, "hinglish": _HINGLISH}
+
+GREETINGS = {
+    "en": (
+        "Hello, this is ScamShield Voice Guardian. Tell me what the caller "
+        "said to you, and I will check it for scam warning signs. I will "
+        "never ask for your code, PIN or password."
+    ),
+    "hi": (
+        "नमस्ते, यह स्कैमशील्ड वॉइस गार्जियन है। कॉलर ने आपसे जो कहा, "
+        "वह मुझे बताइए, मैं धोखाधड़ी के संकेत जांचूंगा। मैं कभी आपका "
+        "कोड, पिन या पासवर्ड नहीं मांगूंगा।"
+    ),
+    "hinglish": (
+        "Namaste, ye ScamShield Voice Guardian hai. Caller ne aapko jo "
+        "kaha wo mujhe bataiye, main fraud ke sanket check karunga. Main "
+        "kabhi aapka code, PIN ya password nahi mangunga."
+    ),
+}
+
+
+def respond(assessment: Assessment) -> str:
+    table = _TABLES.get(assessment.language, _EN)
+    text = table[assessment.level]
+    if assessment.market == "india" and assessment.level in (
+            RiskLevel.HIGH, RiskLevel.CRITICAL) \
+            and assessment.language == "en":
+        text += " In India you can also report it on the cyber crime " \
+                "helpline 1930."
+    if assessment.market == "us" and assessment.level in (
+            RiskLevel.HIGH, RiskLevel.CRITICAL):
+        text += " You can also report it at reportfraud.ftc.gov."
+    return text
+
+
+def greeting(language: str = "en") -> str:
+    return GREETINGS.get(language, GREETINGS["en"])
