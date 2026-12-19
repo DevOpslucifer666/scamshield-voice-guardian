@@ -1,5 +1,7 @@
 # ScamShield Voice Guardian
 
+**Now live on Agensi:** https://www.agensi.io/skills/scamshield-voice-guardian — $9.52, elder-first voice scam protection.
+
 **A Twilio voice agent that helps callers spot a scam while it is happening —
 in English and Hindi, for the US and India.**
 
